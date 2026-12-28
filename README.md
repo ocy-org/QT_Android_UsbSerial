@@ -58,6 +58,23 @@ qml/              子页面 QML
 src/              全部 C++ 源码
 Main.qml          主窗口与信号路由
 ```
+安卓端上位机 (QtUsbSerial)
+├── 通信管理 (CommPage)
+│   ├── 串口：设备扫描 / 打开关闭 / 收发 / 原始HEX回显（JNI 桥接 Android UsbSerialHelper）
+│   ├── 网络：WebSocket / MQTT(可选) 连接、手动输入地址
+│   ├── UDP 心跳自动发现：自动填充下位机 IP（联动串口页/声纳页/流媒体页）
+│   └── 运行日志 / 网络日志 / RX HEX 三窗口
+├── 状态监测 (StatusPage)
+│   └── 深度/航向/俯仰/横滚/温度/电压/电流（二进制协议或网络 JSON 双通道）
+├── 声纳点云 (SonarPage)
+│   ├── 瀑布图 (WaterfallItem)
+│   ├── 极坐标伪彩点云 (PointCloudItem，GPU 渲染)
+│   ├── 自检模拟源 (SelfTestSource / 内置模拟目标)
+│   └── SonarLink：声纳服务器 TCP 连接（自动跟随发现的 IP）
+└── 流媒体预览 (StreamPlayerView)
+    ├── RTSP/RTMP 拉流播放（协议/IP/端口/路径可配）
+    ├── 拍照
+    └── 非激活页自动停流
 
 ## 数据链路
 
