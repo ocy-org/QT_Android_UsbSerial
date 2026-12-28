@@ -43,25 +43,67 @@ C++(业务层) SerialManager   USB串口（JNI 桥接 Android UsbSerialHelper）
 
 ## 构建
 
-```bash
-# 环境：Qt 6.8+ / Android NDK (arm64-v8a) / CMake ≥ 3.16
-# FFmpeg so 位于 3rdparty/ffmpeg/include 与 android/libs/<ABI>/
-cmake -B build -DCMAKE_ANDROID_ARCH_ABI=arm64-v8a ...
-cmake --build build
-```
+### android SDK 编译FFmpeg
+以下是编译脚本build_ffmpeg_arm64.sh
+#!/bin/bash
+set -e
 
-目录结构：
+FFMPEG_VER=6.1.1
+NDK=${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}
+API=24
+ARCH=aarch64
 
-```
-3rdparty/ffmpeg   FFmpeg 头文件
-android/          Android 工程（JNI Helper、清单、gradle）
-android/libs/     FFmpeg 预编译 so（按 ABI）
-include/ lib/     QtMqtt 头文件与 so（可选）
-qml/              子页面 QML
-src/              全部 C++ 源码
-Main.qml          主窗口与信号路由
-```
+# NDK 里确认实际的 clang 文件名
+ls $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/ | grep aarch64
 
+TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+
+# 下载源码
+wget -c https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz
+rm -rf ffmpeg-$FFMPEG_VER
+tar xf ffmpeg-$FFMPEG_VER.tar.xz
+cd ffmpeg-$FFMPEG_VER
+
+export PKG_CONFIG_PATH=""
+export CC=$TOOLCHAIN/bin/aarch64-linux-android$API-clang
+export CXX=$TOOLCHAIN/bin/aarch64-linux-android$API-clang++
+export SYSROOT=$TOOLCHAIN/sysroot
+
+./configure \
+  --prefix=$(pwd)/out/arm64-v8a \
+  --target-os=android \
+  --arch=$ARCH \
+  --cpu=armv8-a \
+  --enable-cross-compile \
+  --sysroot=$SYSROOT \
+  --cc=$CC \
+  --cxx=$CXX \
+  --enable-shared --disable-static \
+  --disable-programs --disable-doc --disable-debug \
+  --disable-everything \
+  --enable-network \
+  --enable-protocol=tcp,udp,rtp,rtsp,http,https \
+  --enable-demuxer=rtsp,h264,hevc,mpegts,flv,mov \
+  --enable-decoder=h264,hevc,aac \
+  --enable-parser=h264,hevc,aac \
+  --enable-swscale \
+  --enable-small
+
+make -j$(nproc)
+make install STRIP=$TOOLCHAIN/bin/llvm-strip
+
+echo "=========================================="
+echo "编译完成！"
+mkdir -p ffmpeg_install/include
+cp -r ./ffmpeg-6.1.1/out/arm64-v8a/include/* ffmpeg_install/include/
+mkdir -p ffmpeg_install/android/libs/arm64-v8a
+cp ./ffmpeg-6.1.1/out/arm64-v8a/lib/*.so ffmpeg_install/android/libs/arm64-v8a/
+echo "=========================================="
+echo "头文件及so库目录：ffmpeg_install"
+
+### android SDK 编译Qtmqtt
+请查阅我的博文：【QT android】mqtt编译及应用以及websocket应用
+https://blog.csdn.net/liangyuna8787/article/details/172834225?spm=1001.2014.3001.5502
 
 ## 数据链路
 
