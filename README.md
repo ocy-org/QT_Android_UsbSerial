@@ -30,7 +30,7 @@ C++(业务层) SerialManager   USB串口（JNI 桥接 Android UsbSerialHelper）
 ## 关键技术
 
 - **二进制协议解析**：AA 55 帧头 + LEN + CMD + CRC16-Modbus 流式状态机，抗粘包/断帧，CRC 校验失败静默丢弃并重新同步
-- **UDP 心跳发现**：下位机每 2s 广播 `{"type":"sensor_server","ws_url":...}`，上位机 6s 超时判定离线；IP 变化才发信号（去抖），并自动联动通信页/声纳页/流媒体页
+- **UDP 心跳发现**：Websocket/MQTT/RTSP/RTMP等服务的服务端每 2s 广播 `{"type":"sensor_server","ws_url":...}`，上位机 6s 超时判定离线；IP 变化才发信号（去抖），并自动联动通信页/声纳页/流媒体页
 - **MQTT 条件编译**：`__has_include(<QtMqtt/QMqttClient>)` 探测，无 MQTT 库时功能自动降级为 WebSocket-only
 - **FFmpeg 线程安全设计**（重点）：
   - `std::call_once` 保证 `avformat_network_init()` 进程级仅执行一次，线程退出**不调用** `avformat_network_deinit()`（避免全局状态竞争）
