@@ -12,7 +12,11 @@
 | 声纳点云 | 声纳瀑布图 + 极坐标伪彩点云（GPU 渲染），支持硬件数据与内置自检模拟源 |
 | 流媒体预览 | RTSP/RTMP 拉流播放、拍照；页面切换自动停止拉流 |
 
-
+### 功能图
+<img width="1080" height="2280" alt="8a17caa286ce2a06f269cd29904a1b46" src="https://github.com/user-attachments/assets/0eb8baf7-6c69-461c-8af4-bb95b2d76467" />
+<img width="1080" height="2280" alt="0cb7954c2524b7cd0c74d686efcece9d" src="https://github.com/user-attachments/assets/e3285d2f-44ed-4440-ac5a-16b59f01e387" />
+<img width="1080" height="2280" alt="7d4ee490b73f0eeda6eddef2e0651a6b" src="https://github.com/user-attachments/assets/becf32a4-407d-4f1a-a963-d27f5e963108" />
+<img width="1080" height="2280" alt="55d597f8e8e9b6fc92ea3b9bf96ee18c" src="https://github.com/user-attachments/assets/7ff50c60-71b1-449a-ae98-c9aaa9152e81" />
 
 ## 架构
 
