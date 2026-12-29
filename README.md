@@ -12,6 +12,8 @@
 | 声纳点云 | 声纳瀑布图 + 极坐标伪彩点云（GPU 渲染），支持硬件数据与内置自检模拟源 |
 | 流媒体预览 | RTSP/RTMP 拉流播放、拍照；页面切换自动停止拉流 |
 
+
+
 ## 架构
 
 ```
@@ -119,5 +121,6 @@ OTG+2个USB转串口设备（CH340/CP210x/FT232等）<br>
 <img width="1080" height="2280" alt="268f8aca297ba4945f31a373208499c5" src="https://github.com/user-attachments/assets/2e089962-8072-42b5-bb97-4071aa7c5167" />
 PC端的串口调试工具<br>
 <img width="494" height="453" alt="069baa4e-7801-4220-8dd8-7b9416761296" src="https://github.com/user-attachments/assets/dcfba7f0-3423-4a1f-a5c1-b4766deca36d" />
+PC端发送串口数据，android端接收到串口数据，并显示到可视化中
 
 
