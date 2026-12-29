@@ -1,4 +1,4 @@
-﻿import QtQuick
+﻿﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtUsbSerial
@@ -17,39 +17,49 @@ Window {
     property string netLogText: ""
     property string rxHexText: ""
 
-    // ── C++ 类型实例 ──
-    SerialManager   { id: serial }
-    NetworkManager  { id: network }
-    SonarLink       { id: sonarLink }
-    SelfTestSource  { id: selfTest }
+    // 网络 JSON 有效消息计数
+    property int goodFramesNet: 0
 
-    // ═══════ 二进制工控协议解析器（流式状态机） ═══════
-    // 帧格式: AA 55 | LEN(1) | CMD(1) | PAYLOAD(LEN) | CRC16(2, Modbus, 低字节在前)
+    // ── C++ 类型实例 ──
+    SerialManager { id: serial }
+    NetworkManager { id: network }
+    SonarLink { id: sonarLink }
+    SelfTestSource { id: selfTest }
+
+    // ═══════ 二进制工控协议解析器 ═══════
     QtObject {
         id: proto
 
         // ── 状态属性（StatusPage 绑定这些）──
-        property int depth: 0            // 深度 cm
-        property int heading: 0          // 航向 0.1°
-        property int pitch: 0            // 俯仰 0.1°
-        property int roll: 0             // 横滚 0.1°
-        property int temp: 0             // 温度 0.1℃
-        property int voltage: 0          // 电压 0.01V
-        property int current: 0          // 电流 0.01A
-        property int thrusterFb: 0       // 推进器反馈位
-        property string lastCmdAck: ""   // 最近一条命令应答
+        property int depth: 0        // cm
+        property int heading: 0      // 0.1°
+        property int pitch: 0        // 0.1°
+        property int roll: 0         // 0.1°
+        property int temp: 0         // 0.1℃
+        property int voltage: 0      // 0.01V
+        property int current: 0      // 0.01A
+        property int thrusterFb: 0
+        property int leak: 0
+        property real sonarDist: 0   // m
+
+        // ── 解析统计 ──
+        property int goodFrames: 0
+        property int badFrames: 0
+        property int byteCount: 0
+        property string lastFrameInfo: ""
+
+        // ── 声呐距离别名 ──
+        readonly property real sonarM: sonarDist
+        readonly property real sonarRange: sonarDist
+        property string lastCmdAck: ""
 
         // ── 解析状态机 ──
-        property var buf: []             // 字节缓冲
-        property int stage: 0            // 0=找头1 1=找头2 2=收LEN 3=收BODY+CRC
-        property int bodyNeed: 0         // LEN+CMD+PAYLOAD+CRC2 剩余字节数
+        property int stage: 0        // 0=找A5 1=找5A 2=收LEN 3=收BODY
+        property int bodyLen: 0
         property var body: []
 
-        function reset() {
-            buf = []; stage = 0; bodyNeed = 0; body = []
-        }
+        function reset() { stage = 0; bodyLen = 0; body = [] }
 
-        // CRC16-Modbus
         function crc16(bytes) {
             var crc = 0xFFFF
             for (var i = 0; i < bytes.length; ++i) {
@@ -70,106 +80,113 @@ Window {
             return s
         }
 
-        function hexToBytes(hexText) {
-            var out = []
-            var parts = hexText.trim().split(/\s+/)
-            for (var i = 0; i < parts.length; ++i) {
-                if (parts[i].length < 2) continue
-                var v = parseInt(parts[i], 16)
-                if (!isNaN(v)) out.push(v)
-            }
-            return out
+        function u16le(b, off) { return b[off] | (b[off + 1] << 8) }
+        function i16le(b, off) {
+            var v = u16le(b, off); return v >= 0x8000 ? v - 0x10000 : v
         }
 
-        function u16le(b, off) { return b[off] | (b[off + 1] << 8) }
-        function i16le(b, off) { var v = u16le(b, off); return v >= 0x8000 ? v - 0x10000 : v }
-
-        // 按命令字解码 payload（0x01=状态帧 0x02=ACK 0x03=声纳原始帧）
         function decode(cmd, p) {
-            if (cmd === 0x01 && p.length >= 14) {
-                depth     = i16le(p, 0)
-                heading   = u16le(p, 2)
-                pitch     = i16le(p, 4)
-                roll      = i16le(p, 6)
-                temp      = i16le(p, 8)
-                voltage   = u16le(p, 10)
-                current   = u16le(p, 12)
-            } else if (cmd === 0x02 && p.length >= 1) {
-                lastCmdAck = "ACK 0x" + p[0].toString(16).toUpperCase()
-                          + (p[0] === 1 ? " 成功" : " 失败")
+            if ((cmd === 0x02 || cmd === 0x01) && p.length >= 17) {
+                depth = i16le(p, 0)
+                temp = i16le(p, 2)
+                roll = i16le(p, 4)
+                pitch = i16le(p, 6)
+                current = i16le(p, 8)
+                voltage = u16le(p, 10)
+                leak = p[12]
+                heading = u16le(p, 13)
+                sonarDist = u16le(p, 15) / 100.0
             } else if (cmd === 0x03 && p.length >= 2) {
-                // 声纳帧: BEAM_NUM(1) + RANGE_M(1) + 波束数据 → 直接喂给声纳
                 var n = p[0]
                 var beams = []
                 for (var i = 0; i < n && 2 + i < p.length; ++i)
                     beams.push(p[2 + i] * 0.1)
-                if (beams.length > 0) sonarPage.addWaterfallFrame(beams)
+                if (beams.length > 0)
+                    sonarPage.addWaterfallFrame(beams)
             }
         }
 
-        // 单字节入状态机
+        function finishFrame() {
+            var cmd = body[0]
+            var payload = body.slice(1, 1 + bodyLen)
+            var crcRecv = body[1 + bodyLen] | (body[2 + bodyLen] << 8)
+
+            var ranges = [
+                ["CMD+PAYLOAD", body.slice(0, 1 + bodyLen)],
+                ["LEN+CMD+PAYLOAD", [bodyLen, cmd].concat(payload)],
+                ["PAYLOAD", payload]
+            ]
+            var ok = false
+            for (var i = 0; i < ranges.length; ++i) {
+                if (crc16(ranges[i][1]) === crcRecv) {
+                    ok = true
+                    if (i !== 0) console.log("CRC覆盖范围:", ranges[i][0])
+                    break
+                }
+            }
+
+            if (ok) {
+                goodFrames++
+                lastFrameInfo = "cmd=0x" + cmd.toString(16) + " len=" + bodyLen + " " + new Date().toLocaleTimeString()
+                decode(cmd, payload)
+            } else {
+                badFrames++
+                lastFrameInfo = "CRC失败 cmd=0x" + cmd.toString(16)
+                console.log("CRC校验失败 recv=0x" + crcRecv.toString(16) + " cmd=0x" + cmd.toString(16))
+            }
+            reset()
+        }
+
         function feedByte(b) {
-            buf.push(b)
+            byteCount++
             if (stage === 0) {
-                if (b === 0xAA) stage = 1
-                buf = [b]
+                if (b === 0xA5) stage = 1
             } else if (stage === 1) {
-                if (b === 0x55) { stage = 2; buf = [0xAA, 0x55] }
-                else stage = (b === 0xAA) ? 1 : 0
+                if (b === 0x5A) stage = 2
+                else stage = (b === 0xA5) ? 1 : 0
             } else if (stage === 2) {
-                bodyNeed = b + 2          // LEN+CMD+PAYLOAD 之后还有 CRC 2字节
-                body = [b]
+                bodyLen = b
+                body = []
                 stage = 3
             } else {
                 body.push(b)
-                bodyNeed--
-                if (bodyNeed === 0) {
-                    // body = [LEN, CMD, payload..., crcL, crcH]
-                    var len = body[0]
-                    var cmd = body[1]
-                    var payload = body.slice(2, 2 + len)
-                    var crcRecv = body[2 + len] | (body[3 + len] << 8)
-                    var frame = [0xAA, 0x55].concat(body.slice(0, 2 + len))
-                    if (crc16(frame.slice(2)) === crcRecv) {
-                        decode(cmd, payload)
-                    } // CRC 错则静默丢帧
-                    reset()
-                }
+                if (body.length >= bodyLen + 3) finishFrame()
             }
         }
 
-        // 从 hex 文本喂入（串口回调入口）
         function feedHex(hexText) {
-            var bytes = hexToBytes(hexText)
-            for (var i = 0; i < bytes.length; ++i) feedByte(bytes[i])
+            var parts = hexText.trim().split(/\s+/)
+            for (var i = 0; i < parts.length; ++i) {
+                if (parts[i].length < 2) continue
+                var v = parseInt(parts[i], 16)
+                if (!isNaN(v)) feedByte(v)
+            }
         }
     }
 
-    // ═══════ 网络 JSON 解析（兼容常见传感器推送格式） ═══════
+    // ═══════ 网络 JSON 解析（WebSocket/MQTT 共用）══════
     function handleNetJson(text) {
         var doc
         try { doc = JSON.parse(text) } catch (e) {
             logNet("JSON解析失败: " + text.substring(0, 80))
             return
         }
-        var obj = (doc.type !== undefined && doc.data !== undefined) ? doc.data : doc
+        if (doc.type === "sensor_server") return   // 过滤UDP心跳
 
-        if (obj.depth !== undefined)     proto.depth   = obj.depth
-        if (obj.heading !== undefined)   proto.heading = obj.heading
-        if (obj.pitch !== undefined)     proto.pitch   = obj.pitch
-        if (obj.roll !== undefined)      proto.roll    = obj.roll
-        if (obj.temp !== undefined)      proto.temp    = obj.temp
-        if (obj.voltage !== undefined)   proto.voltage = Math.round(obj.voltage * 100)
-        if (obj.current !== undefined)   proto.current = Math.round(obj.current * 100)
+        var s = (doc.payload !== undefined && doc.payload.sensors !== undefined) ? doc.payload.sensors : doc
+        if (s["深度"] !== undefined) proto.depth = Math.round(s["深度"] * 100)
+        if (s["温度"] !== undefined) proto.temp = Math.round(s["温度"] * 10)
+        if (s["横滚"] !== undefined) proto.roll = Math.round(s["横滚"] * 10)
+        if (s["俯仰"] !== undefined) proto.pitch = Math.round(s["俯仰"] * 10)
+        if (s["电压"] !== undefined) proto.voltage = Math.round(s["电压"] * 100)
+        if (s["漏水"] !== undefined) proto.leak = s["漏水"] ? 1 : 0
+        if (s["艏向"] !== undefined) proto.heading = Math.round(s["艏向"] * 10)
+        if (s["罗盘"] !== undefined && s["艏向"] === undefined) proto.heading = Math.round(s["罗盘"] * 10)
+        if (s["声呐距离"] !== undefined) proto.sonarDist = s["声呐距离"]
 
-        // 声纳数据走 WebSocket 的场景
-        if (obj.sonar !== undefined && obj.sonar.beams !== undefined) {
-            sonarPage.addWaterfallFrame(obj.sonar.beams)
-        }
-        if (obj.type === "sonar" && obj.beams !== undefined) {
-            sonarPage.addWaterfallFrame(obj.beams)
-        }
-        if (obj.status !== undefined) logNet("状态: " + obj.status)
+        goodFrames++
+        proto.lastFrameInfo = "JSON遥测 " + new Date().toLocaleTimeString()
+        logNet("websocket接收到遥测帧数据")
     }
 
     function ts() { return "[" + new Date().toLocaleTimeString() + "] " }
@@ -209,6 +226,7 @@ Window {
             Layout.preferredHeight: 28
             spacing: 4
             background: Rectangle { color: "transparent" }
+
             Repeater {
                 model: ["通信管理", "状态监测", "声纳点云", "流媒体预览"]
                 TabButton {
@@ -217,8 +235,7 @@ Window {
                     height: 24
                     background: Rectangle {
                         radius: 3
-                        color: parent.checked ? "#263238"
-                                             : (parent.hovered ? "#455a64" : "#37474f")
+                        color: parent.checked ? "#263238" : (parent.hovered ? "#455a64" : "#37474f")
                     }
                     contentItem: Text {
                         text: parent.text; color: "#ffffff"; font.pixelSize: 10
@@ -243,19 +260,16 @@ Window {
                 logRun: root.logRun; logNet: root.logNet
                 rxHex: rxHexText; runLog: runLogText; netLog: netLogText
             }
-
             StatusPage {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 proto: proto
             }
-
             SonarPage {
                 id: sonarPage
                 Layout.fillWidth: true; Layout.fillHeight: true
                 selfTest: selfTest; sonarLink: sonarLink
                 serverIpFn: root.serverIp
             }
-
             StreamPlayerView {
                 id: streamPage
                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -275,33 +289,57 @@ Window {
     // ═══════ 串口信号 ═══════
     Connections {
         target: serial
-        function onDataReceived(hexText) {
-            rxHexText = hexText.trim() + "\n" + rxHexText
-            proto.feedHex(hexText)
+        function onDataReceived(hex) {
+            rxHexText = hex
+            proto.feedHex(hex)
         }
-        function onStatusChanged() { logRun(serial.status) }
         function onConnectedChanged() {
-            serial.lastError = ""
-            logRun(serial.connected ? "串口已打开，解析器已复位" : "串口已关闭")
+            logRun(serial.connected ? "串口已打开" : "串口已关闭")
+        }
+        function onErrorChanged() {
+            if (serial.lastError !== "") logRun("串口错误: " + serial.lastError)
         }
     }
 
-    // ═══════ 网络信号 ═══════
+    // ═══════ 网络（WebSocket/MQTT）信号 ═══════
     Connections {
         target: network
-        function onDataReceived(message) { handleNetJson(message) }
-        function onStatusChanged() { logRun("[网络] " + network.status) }
-        function onConnectedChanged() {
-            logRun("[网络] " + (network.connected ? "已连接" : "已断开"))
+        function onDataReceived(msg) {
+            handleNetJson(msg)
         }
+        function onConnectedChanged() {
+            logNet(network.connected ? "网络已连接" : "网络已断开")
+        }
+
+        function onServerOnlineChanged() {
+            if (network.serverOnline)
+                logNet("服务端在线(UDP心跳): " + (serverIp() !== "" ? serverIp() : "未知IP"))
+            else
+                logNet("服务端离线（心跳超时）")
+        }
+
+        //   之前这个信号没人处理，applyDiscoveredIp 从未被调用，IP 永远是默认的 .11
         function onDiscoveredUrlChanged() {
-            logRun("[网络] 发现服务器地址更新: " + network.discoveredUrl)
             var ip = serverIp()
             if (ip !== "") {
                 commPage.applyDiscoveredIp(ip)
-                sonarLink.useServer(ip, 9001)
-                streamPage.setDiscoveredIp(ip)
+                logNet("发现服务端心跳，地址已同步: " + ip)
             }
+        }
+        function onErrorChanged() {
+            if (network.lastError !== "") logNet("网络错误: " + network.lastError)
+        }
+    }
+
+    //   IP已在地址栏中则无操作（幂等），防止遗漏
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: {
+            var ip = root.serverIp()
+            if (ip !== "" && commPage.wsAddr.indexOf(ip) === -1)
+                commPage.applyDiscoveredIp(ip)
         }
     }
 }

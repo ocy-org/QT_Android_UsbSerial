@@ -1,70 +1,101 @@
 ﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtUsbSerial
 
-ScrollView {
-    id: page
-    property var proto
-    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-    contentWidth: availableWidth
+Page {
+    id: statusPage
+    property var proto: null
 
-    component SectionLabel: Label { color: "#666666"; font.pixelSize: 11 }
-    component NetTile: Rectangle {
-        property string name
-        property string val
-        property color valColor: "#1565C0"
-        property bool alert: false
-        Layout.fillWidth: true
-        Layout.preferredHeight: 44
-        radius: 3
-        color: "#f5f5f5"
-        border.color: alert ? "#D32F2F" : "#e0e0e0"
-        border.width: alert ? 2 : 1
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 6
-            spacing: 1
-            Text { text: parent.parent.name; color: "#888888"; font.pixelSize: 10 }
-            Text { text: parent.parent.val; color: parent.parent.valColor; font.pixelSize: 14; font.bold: true }
+    background: Rectangle { color: "#ffffff" }
+
+    header: Item {
+        width: statusPage.width
+        height: 36
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            text: "遥测数据（串口/网络统一解析）"
+            font.pixelSize: 15
+            color: "#333333"
         }
     }
 
-    ColumnLayout {
-        width: page.contentWidth
+    contentItem: ColumnLayout {
         spacing: 8
-        SectionLabel { text: "遥测数据（串口/网络统一解析）" }
+
         GridLayout {
-            Layout.fillWidth: true
-            columns: page.width > page.height ? 4 : 2
-            columnSpacing: 8
+            columns: 2
+            columnSpacing: 10
             rowSpacing: 8
-            NetTile { name: "深度";     val: page.proto.depth.toFixed(2) + " m";       valColor: "#1565C0" }
-            NetTile { name: "温度";     val: page.proto.temperature.toFixed(1) + " ℃"; valColor: "#1565C0" }
-            NetTile { name: "横滚";     val: page.proto.roll.toFixed(1) + " °";        valColor: "#2E7D32" }
-            NetTile { name: "俯仰";     val: page.proto.pitch.toFixed(1) + " °";       valColor: "#2E7D32" }
-            NetTile { name: "艏向";     val: page.proto.yaw.toFixed(1) + " °";         valColor: "#2E7D32" }
-            NetTile { name: "电压";     val: page.proto.voltage.toFixed(2) + " V";     valColor: "#6A1B9A" }
-            NetTile { name: "声呐距离"; val: page.proto.sonarDist.toFixed(2) + " m";    valColor: "#00695C" }
-            NetTile {
-                name: "漏水"
-                val: page.proto.leak === 1 ? "⚠ 漏水" : "正常"
-                valColor: page.proto.leak === 1 ? "#D32F2F" : "#2E7D32"
-                alert: page.proto.leak === 1
+            Layout.fillWidth: true
+
+            component Card: Rectangle {
+                property string label: ""
+                property string value: "--"
+                property color valueColor: "#1565c0"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 68
+                radius: 4
+                color: "#f5f5f5"
+                border.color: "#dddddd"
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    Label {
+                        text: parent.parent.label
+                        font.pixelSize: 11; color: "#666666"
+                    }
+                    Label {
+                        text: parent.parent.value
+                        font.pixelSize: 20; font.bold: true
+                        color: parent.parent.valueColor
+                    }
+                }
             }
+
+            // proto.depth 单位 cm → 显示 m
+            Card { label: "深度"; value: proto ? (proto.depth/100).toFixed(2) + " m" : "--" }
+            // proto.temp 单位 0.1℃ → 显示 ℃
+            Card { label: "温度"; value: proto ? (proto.temp/10).toFixed(1) + " ℃" : "--"
+                    valueColor: "#e65100" }
+            // proto.roll / proto.pitch 单位 0.1° → 显示 °
+            Card { label: "横滚"; value: proto ? (proto.roll/10).toFixed(1) + " °" : "--"
+                    valueColor: "#2e7d32" }
+            Card { label: "俯仰"; value: proto ? (proto.pitch/10).toFixed(1) + " °" : "--"
+                    valueColor: "#2e7d32" }
+            // proto.heading 单位 0.1° → 显示 °
+            Card { label: "艏向"; value: proto ? (proto.heading/10).toFixed(1) + " °" : "--"
+                    valueColor: "#6a1b9a" }
+            // proto.voltage 单位 0.01V → 显示 V
+            Card { label: "电压"; value: proto ? (proto.voltage/100).toFixed(2) + " V" : "--"
+                    valueColor: "#6a1b9a" }
+            // proto.sonarDist 单位 m，直接显示
+            Card { label: "声呐距离"; value: proto ? proto.sonarDist.toFixed(2) + " m" : "--"
+                    valueColor: "#0277bd" }
+            // proto.leak 0/1
+            Card { label: "漏水";
+                    value: proto ? (proto.leak === 1 ? "漏水!" : "正常") : "--"
+                    valueColor: proto && proto.leak === 1 ? "#c62828" : "#2e7d32" }
         }
-        Text {
+
+        // ── 解析统计（proto 中已定义并更新）──
+        Label {
             Layout.fillWidth: true
-            color: "#555555"
-            font.pixelSize: 11
-            text: "好帧: " + page.proto.framesOk + "  坏帧: " + page.proto.framesBadCrc +
-                  "  字节: " + page.proto.rxBytes
+            font.pixelSize: 12; color: "#555555"
+            text: proto ? ("好帧: " + proto.goodFrames
+                           + "   坏帧: " + proto.badFrames
+                           + "   字节: " + proto.byteCount) : "--"
         }
-        Text {
+        Label {
             Layout.fillWidth: true
-            color: "#888888"
-            font.pixelSize: 10
-            elide: Text.ElideMiddle
-            text: "最近帧: " + page.proto.lastFrameHex
+            font.pixelSize: 12; color: "#555555"
+            text: proto ? ("最近帧: " + proto.lastFrameInfo) : "最近帧: --"
+            elide: Text.ElideRight
         }
+
+        Item { Layout.fillHeight: true }
     }
 }

@@ -1,11 +1,9 @@
 ﻿#pragma once
-
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
 
-class SerialManager : public QObject
-{
+class SerialManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList deviceList READ deviceList NOTIFY deviceListChanged)
     Q_PROPERTY(bool mockMode READ mockMode WRITE setMockMode NOTIFY mockModeChanged)
@@ -28,10 +26,10 @@ public:
     void setSelectedDevice(const QString &d);
     void setLastError(const QString &e);
 
-    Q_INVOKABLE void refreshDevices();                        // 阶段1
-    Q_INVOKABLE void openPort(const QString &vidPid, int baudRate);  // 阶段2
-    Q_INVOKABLE void closePort();                             // 阶段3
-    Q_INVOKABLE bool write(const QString &text);              // 阶段3
+    Q_INVOKABLE void refreshDevices();                          // 阶段1
+    Q_INVOKABLE void openPort(const QString &vidPid, int baudRate); // 阶段2
+    Q_INVOKABLE void closePort();
+    Q_INVOKABLE bool write(const QString &hexText);             // 阶段3（HEX文本写入）
 
 signals:
     void deviceListChanged();
@@ -40,10 +38,10 @@ signals:
     void selectedDeviceChanged();
     void statusChanged();
     void lastErrorChanged();
-    void dataReceived(const QString &text);   // → QML追加显示
+    void dataReceived(const QString &hexText);   // ★ 改为发射 HEX 文本（原始字节→hex）
 
 protected:
-    void timerEvent(QTimerEvent *ev) override;  // 读取轮询
+    void timerEvent(QTimerEvent *ev) override;   // 读取轮询
 
 private:
     QStringList m_devices;
