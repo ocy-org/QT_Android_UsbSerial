@@ -113,6 +113,11 @@ https://blog.csdn.net/liangyuna8787/article/details/172834225?spm=1001.2014.3001
 # 功能效果图
 ## 通信管理
 ### 串口通信
-OTG+2个USB转串口设备（CH340/CP210x/FT232等）
+OTG+2个USB转串口设备（CH340/CP210x/FT232等）<br>
 <img width="1536" height="864" alt="image" src="https://github.com/user-attachments/assets/7bd1ac60-2d12-4c7f-8ade-be1eb3577568" />
+打开串口弹出授权窗口<br>
+<img width="1080" height="2280" alt="268f8aca297ba4945f31a373208499c5" src="https://github.com/user-attachments/assets/2e089962-8072-42b5-bb97-4071aa7c5167" />
+PC端的串口调试工具<br>
+<img width="494" height="453" alt="069baa4e-7801-4220-8dd8-7b9416761296" src="https://github.com/user-attachments/assets/dcfba7f0-3423-4a1f-a5c1-b4766deca36d" />
+
 
