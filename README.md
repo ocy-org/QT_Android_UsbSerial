@@ -109,3 +109,10 @@ https://blog.csdn.net/liangyuna8787/article/details/172834225?spm=1001.2014.3001
 2. **发现**：UDP 广播 → 解析 ws_url → IP 联动（串口页填地址 / 声纳 9001 重连 / 流媒体页填 IP）
 3. **视频**：FFmpeg 子线程 RTSP/RTMP → 解码 → RGBA → `frameReady` → VideoItem（33ms 节流）
 4. **声纳**：串口 0x03 帧 / WebSocket JSON / 自检源 → `addWaterfallFrame` → 渲染线程构顶点 → GPU
+
+# 功能效果图
+## 通信管理
+### 串口通信
+OTG+2个USB转串口设备（CH340/CP210x/FT232等）
+<img width="1536" height="864" alt="image" src="https://github.com/user-attachments/assets/7bd1ac60-2d12-4c7f-8ade-be1eb3577568" />
+
