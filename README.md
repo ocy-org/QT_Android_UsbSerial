@@ -53,12 +53,10 @@ NDK=${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}
 API=24
 ARCH=aarch64
 
-# NDK 里确认实际的 clang 文件名
 ls $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/ | grep aarch64
 
 TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 
-# 下载源码
 wget -c https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz
 rm -rf ffmpeg-$FFMPEG_VER
 tar xf ffmpeg-$FFMPEG_VER.tar.xz
