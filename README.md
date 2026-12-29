@@ -126,5 +126,6 @@ OTG+2个USB转串口设备（CH340/CP210x/FT232等）<br>
 PC端的串口调试工具<br>
 <img width="494" height="453" alt="069baa4e-7801-4220-8dd8-7b9416761296" src="https://github.com/user-attachments/assets/dcfba7f0-3423-4a1f-a5c1-b4766deca36d" />
 PC端发送串口数据，android端接收到串口数据，并显示到可视化中
+<img width="1080" height="2280" alt="0cb7954c2524b7cd0c74d686efcece9d" src="https://github.com/user-attachments/assets/fb679c87-6d08-471c-b74b-f2c70f1b4dca" />
 
 
