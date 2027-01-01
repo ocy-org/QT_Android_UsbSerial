@@ -188,9 +188,70 @@
           -DANDROID_ABI=arm64-v8a -DCMAKE_TOOLCHAIN_FILE=<NDK>/build/cmake/android.toolchain.cmake
     cmake --build build
 
+android SDK 编译FFmpeg：
+```
+#!/bin/bash
+set -e
+
+FFMPEG_VER=6.1.1
+NDK=${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}
+API=24
+ARCH=aarch64
+
+ls $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/ | grep aarch64
+
+TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+
+wget -c https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz
+rm -rf ffmpeg-$FFMPEG_VER
+tar xf ffmpeg-$FFMPEG_VER.tar.xz
+cd ffmpeg-$FFMPEG_VER
+
+export PKG_CONFIG_PATH=""
+export CC=$TOOLCHAIN/bin/aarch64-linux-android$API-clang
+export CXX=$TOOLCHAIN/bin/aarch64-linux-android$API-clang++
+export SYSROOT=$TOOLCHAIN/sysroot
+
+./configure \
+  --prefix=$(pwd)/out/arm64-v8a \
+  --target-os=android \
+  --arch=$ARCH \
+  --cpu=armv8-a \
+  --enable-cross-compile \
+  --sysroot=$SYSROOT \
+  --cc=$CC \
+  --cxx=$CXX \
+  --enable-shared --disable-static \
+  --disable-programs --disable-doc --disable-debug \
+  --disable-everything \
+  --enable-network \
+  --enable-protocol=tcp,udp,rtp,rtsp,http,https \
+  --enable-demuxer=rtsp,h264,hevc,mpegts,flv,mov \
+  --enable-decoder=h264,hevc,aac \
+  --enable-parser=h264,hevc,aac \
+  --enable-swscale \
+  --enable-small
+
+make -j$(nproc)
+make install STRIP=$TOOLCHAIN/bin/llvm-strip
+
+echo "=========================================="
+echo "编译完成！"
+mkdir -p ffmpeg_install/include
+cp -r ./ffmpeg-6.1.1/out/arm64-v8a/include/* ffmpeg_install/include/
+mkdir -p ffmpeg_install/android/libs/arm64-v8a
+cp ./ffmpeg-6.1.1/out/arm64-v8a/lib/*.so ffmpeg_install/android/libs/arm64-v8a/
+echo "=========================================="
+echo "头文件及so库目录：ffmpeg_install"
+```
+android SDK 编译Qtmqtt:
+```
+请查阅我的博文：【QT android】mqtt编译及应用以及websocket应用
+https://blog.csdn.net/liangyuna8787/article/details/172834225?spm=1001.2014.3001.5502
+```
 运行前准备：
 
-    下位机与手机在同一局域网；下位机开启 UDP 45454 广播 + WebSocket 服务；
+    下位机（用PC机模拟）与安卓端在同一局域网；下位机开启 UDP 45454 广播 + WebSocket 服务；
     或在通信管理页手动输入 ws://<ip>:<port> / MQTT 地址。
 
 ## 验证清单
