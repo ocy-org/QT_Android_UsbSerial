@@ -274,4 +274,20 @@ https://blog.csdn.net/liangyuna8787/article/details/172834225?spm=1001.2014.3001
 
 ---
 
+# 与被项目相关的应用工具
+### 串口设备
+OTG+2个USB转串口设备（CH340/CP210x/FT232等）<br>
+<img width="1536" height="864" alt="image" src="https://github.com/user-attachments/assets/7bd1ac60-2d12-4c7f-8ade-be1eb3577568" />
+PC端的串口调试工具<br>
+<img width="494" height="453" alt="069baa4e-7801-4220-8dd8-7b9416761296" src="https://github.com/user-attachments/assets/dcfba7f0-3423-4a1f-a5c1-b4766deca36d" />
+
+### Websocket服务端
+<img width="866" height="929" alt="image" src="https://github.com/user-attachments/assets/6b65df8c-f0cc-4503-831b-c026fd1e24cf" />
+
+### MQTT服务器和客户端
+见https://github.com/ocy-org/IoT-Comm
+
+### RTSP/RTMP流媒体服务器和推流端
+见https://github.com/ocy-org/FFmpeg-rtsprtmp
+
 *QtUsbSerial v0.1 · Qt6 / QML · Android NDK · FFmpeg · WebSocket / MQTT / USB Serial*
