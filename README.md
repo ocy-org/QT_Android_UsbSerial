@@ -2,6 +2,12 @@
 
 基于 **Qt 6 / QML + Android NDK（FFmpeg）** 的水下机器人地面站应用，实现 USB 串口二进制工控协议通信、WebSocket/MQTT 网络遥测、UDP 心跳自动发现下位机、二进制帧 CRC16 解析状态机、声纳瀑布图/极坐标点云 GPU 渲染，以及 RTSP/RTMP 流媒体播放（含拍照/录像）。
 
+## 功能图
+<img width="1080" height="2280" alt="8a17caa286ce2a06f269cd29904a1b46" src="https://github.com/user-attachments/assets/0eb8baf7-6c69-461c-8af4-bb95b2d76467" />
+<img width="1080" height="2280" alt="0cb7954c2524b7cd0c74d686efcece9d" src="https://github.com/user-attachments/assets/e3285d2f-44ed-4440-ac5a-16b59f01e387" />
+<img width="1080" height="2280" alt="7d4ee490b73f0eeda6eddef2e0651a6b" src="https://github.com/user-attachments/assets/becf32a4-407d-4f1a-a963-d27f5e963108" />
+<img width="1080" height="2280" alt="55d597f8e8e9b6fc92ea3b9bf96ee18c" src="https://github.com/user-attachments/assets/7ff50c60-71b1-449a-ae98-c9aaa9152e81" />
+
 ## 目录
 
 - [功能总览](#功能总览)
@@ -77,6 +83,10 @@
 - jet 伪彩色按距离衰减；点径随面板宽度自适应（≈波束角间隔 60%）；
 - 数据入口互斥保护 m_pending + m_hasNew，addPolarFrame 必调 update() 触发渲染线程；
 - 自测模式（10Hz 模拟：海底弧线 95m + 两个游动目标 40m/60m + 随机噪声）优先于真实数据，不混画。
+
+### 6. USB转串口开发
+- Qt 的 QSerialPort 在 Android 上对 USB 转串口（CH340/CP210x/FT232 等）基本不可用，它只认 /dev/ttyS* 这类系统串口，/dev/ttyS*这类文件必须是root权限才能访问。<br>
+- Android 的 USB Host（OTG）串口访问由系统 UsbManager + UsbDeviceConnection 提供，这套 API 只有 Java/Kotlin 能调，usb-serial-for-android集成了这些特性，Qt + Android可以通过JNI调用usb-serial-for-android实现USB转串口功能开发(不需要root权限)。<br>
 
 ## 文件清单
 
