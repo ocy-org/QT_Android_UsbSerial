@@ -21,7 +21,7 @@
 |---|---|
 | 🔌 串口通信 | USB 串口收发（Android UsbSerialHelper JNI 桥），收发十六进制回显 |
 | 📡 网络遥测 | WebSocket / MQTT 双后端，解析中文键名 JSON 传感器帧（深度/温度/姿态/电压/漏水…） |
-| 💓 心跳发现 | UDP 45454 广播监听：自动发现下位机 ws_url，6 秒超时判定离线（容忍丢 3 包） |
+| 💓 心跳发现 | UDP 45454 广播监听：自动发现服务端 ws_url，6 秒超时判定离线（容忍丢 3 包） |
 | 🎛 状态监测 | 深度(cm)、艏向/俯仰/横滚(0.1°)、温度、电压电流、漏水告警实时显示 |
 | 🌊 声纳显示 | 瀑布图（WaterfallItem）+ 极坐标点云（GPU QSGGeometry 渲染、jet 伪彩色、波束连接带） |
 | 🎬 流媒体 | FFmpeg 播放 RTSP/RTMP，33ms 节流出帧；拍照(JPEG 92)、packet 级录像(mp4) |
